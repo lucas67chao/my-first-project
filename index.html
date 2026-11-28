@@ -12,6 +12,9 @@
       --text: #2b2340;
       --muted: #7a6f8f;
       --accent: #c0392b;
+      --up: #d0312d;
+      --down: #1a8a4a;
+      --line: rgba(0, 0, 0, 0.08);
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -21,18 +24,22 @@
         --text: #f3eefc;
         --muted: #b4a9c9;
         --accent: #ff7a6b;
+        --up: #ff6b6b;
+        --down: #4cd38a;
+        --line: rgba(255, 255, 255, 0.1);
       }
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
+    html { min-height: 100%; background: linear-gradient(160deg, var(--bg1), var(--bg2)); }
+    body { margin: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-      background: linear-gradient(160deg, var(--bg1), var(--bg2));
       color: var(--text);
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 16px;
+      gap: 16px;
+      padding: 24px 16px;
     }
     .card {
       width: 100%;
@@ -58,6 +65,25 @@
       font-size: 1.1rem;
     }
     .full { color: var(--muted); margin: 24px 0 0; font-size: 0.95rem; }
+
+    /* 台股資訊 */
+    .market { text-align: left; padding: 24px 20px; }
+    .market h2 { margin: 0 0 4px; font-size: 1.2rem; }
+    .market .asof { color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+    .item { padding: 14px 0; border-top: 1px solid var(--line); }
+    .item .name { color: var(--muted); font-size: 0.9rem; }
+    .item .value { font-size: 1.6rem; font-weight: 700; margin: 2px 0; }
+    .item .sub { font-size: 0.95rem; }
+    .tag {
+      display: inline-block; font-size: 0.75rem; font-weight: 400;
+      padding: 1px 8px; border-radius: 999px; vertical-align: middle;
+      border: 1px solid var(--muted); color: var(--muted); margin-left: 6px;
+    }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+    .note { color: var(--muted); font-size: 0.8rem; line-height: 1.6; margin: 6px 0 0; }
+    .note a { color: inherit; }
+    .sources { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -69,6 +95,42 @@
     <span class="weekday" id="weekday"></span>
     <p class="full" id="full"></p>
   </main>
+
+  <section class="card market" id="market">
+    <h2>📈 台股資訊</h2>
+    <p class="asof" id="asof">資料載入中…</p>
+
+    <div class="item">
+      <div class="name">發行量加權股價指數（加權指數）</div>
+      <div class="value" id="taiex">—</div>
+      <div class="sub" id="taiex-change"></div>
+    </div>
+
+    <div class="item">
+      <div class="name">大盤融資餘額</div>
+      <div class="value" id="margin">—</div>
+      <div class="sub" id="margin-change"></div>
+    </div>
+
+    <div class="item">
+      <div class="name">大盤融資維持率 <span class="tag">估算值</span></div>
+      <div class="value" id="maint">—</div>
+      <p class="note">
+        證交所沒有公布大盤融資維持率，這是用證交所公布的資料自己算的：<br>
+        全部個股「融資餘額張數 × 1000 股 × 收盤價」加總 ÷ 大盤融資金額 × 100%。<br>
+        各家財經網站算法不同，數字可能略有差異，僅供參考。
+      </p>
+    </div>
+
+    <div class="sources">
+      <p class="note">
+        <strong>資料來源</strong>（皆為臺灣證券交易所官方資料）<br>
+        ・加權指數：<a id="src-taiex" href="https://www.twse.com.tw/zh/trading/historical/mi-index.html" target="_blank" rel="noopener">證交所｜每日收盤行情</a><br>
+        ・融資餘額、維持率計算用資料：<a id="src-margin" href="https://www.twse.com.tw/zh/trading/margin/mi-margn.html" target="_blank" rel="noopener">證交所｜融資融券彙總</a>、每日收盤行情<br>
+        ・每個交易日收盤後（約 16:30、21:30）自動更新，<span id="updated"></span>
+      </p>
+    </div>
+  </section>
 
   <script>
     function showDate() {
@@ -89,6 +151,47 @@
     showDate();
     // 每分鐘檢查一次，過了午夜會自動換成新的日期
     setInterval(showDate, 60 * 1000);
+
+    // ---------- 台股資訊：讀取每天自動抓好的 data/market.json ----------
+    function fmt(n, digits) {
+      return n.toLocaleString("zh-TW", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+    function signed(n, digits) {
+      return (n > 0 ? "▲ " : n < 0 ? "▼ " : "") + fmt(Math.abs(n), digits);
+    }
+    function colorOf(n) { return n > 0 ? "up" : n < 0 ? "down" : ""; }
+
+    async function showMarket() {
+      try {
+        const res = await fetch("data/market.json?t=" + Date.now());
+        const d = await res.json();
+        const [y, m, day] = d.date.split("-").map(Number);
+        const wd = ["日", "一", "二", "三", "四", "五", "六"][new Date(y, m - 1, day).getDay()];
+        document.getElementById("asof").textContent = "資料日期：" + y + "年" + m + "月" + day + "日（星期" + wd + "）收盤";
+
+        const t = d.taiex;
+        document.getElementById("taiex").textContent = fmt(t.close, 2);
+        const tc = document.getElementById("taiex-change");
+        tc.textContent = signed(t.change, 2) + "（" + (t.change_pct > 0 ? "+" : "") + fmt(t.change_pct, 2) + "%）";
+        tc.className = "sub " + colorOf(t.change);
+
+        if (d.margin) {
+          const yi = d.margin.amount_thousand / 1e5;          // 仟元 → 億元
+          const diff = (d.margin.amount_thousand - d.margin.amount_prev_thousand) / 1e5;
+          document.getElementById("margin").textContent = fmt(yi, 2) + " 億元";
+          const mc = document.getElementById("margin-change");
+          mc.innerHTML = '<span class="' + colorOf(diff) + '">較前一日 ' + signed(diff, 2) + " 億元</span>"
+            + (d.margin.lots ? '<br><span class="note">融資張數：' + fmt(d.margin.lots, 0) + " 張</span>" : "");
+        }
+        if (d.maintenance_estimate) {
+          document.getElementById("maint").textContent = fmt(d.maintenance_estimate.ratio_pct, 2) + "%";
+        }
+        if (d.updated_at) document.getElementById("updated").textContent = "上次更新：" + d.updated_at;
+      } catch (e) {
+        document.getElementById("asof").textContent = "暫時無法載入台股資料，請稍後再試。";
+      }
+    }
+    showMarket();
   </script>
 </body>
 </html>
