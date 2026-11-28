@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>今天的日期</title>
+  <style>
+    :root {
+      --bg1: #fdf6ec;
+      --bg2: #f3e3f7;
+      --card: rgba(255, 255, 255, 0.75);
+      --text: #2b2340;
+      --muted: #7a6f8f;
+      --accent: #c0392b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg1: #1b1730;
+        --bg2: #2c1f3a;
+        --card: rgba(40, 33, 60, 0.75);
+        --text: #f3eefc;
+        --muted: #b4a9c9;
+        --accent: #ff7a6b;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(160deg, var(--bg1), var(--bg2));
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 24px;
+      padding: 36px 24px;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(8px);
+    }
+    .label { color: var(--muted); font-size: 1rem; letter-spacing: 0.2em; margin: 0; }
+    .year { color: var(--muted); font-size: 1.25rem; margin: 20px 0 0; }
+    .day { font-size: 6rem; font-weight: 700; line-height: 1; margin: 8px 0; color: var(--accent); }
+    .month { font-size: 1.5rem; margin: 0; }
+    .weekday {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.1rem;
+    }
+    .full { color: var(--muted); margin: 24px 0 0; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p class="label">今 天 是</p>
+    <p class="year" id="year"></p>
+    <p class="day" id="day"></p>
+    <p class="month" id="month"></p>
+    <span class="weekday" id="weekday"></span>
+    <p class="full" id="full"></p>
+  </main>
+
+  <script>
+    function showDate() {
+      const now = new Date();
+      const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const w = "星期" + weekdays[now.getDay()];
+
+      document.getElementById("year").textContent = y + " 年";
+      document.getElementById("day").textContent = d;
+      document.getElementById("month").textContent = m + " 月";
+      document.getElementById("weekday").textContent = w;
+      document.getElementById("full").textContent = y + "年" + m + "月" + d + "日 " + w;
+    }
+
+    showDate();
+    // 每分鐘檢查一次，過了午夜會自動換成新的日期
+    setInterval(showDate, 60 * 1000);
+  </script>
+</body>
+</html>
