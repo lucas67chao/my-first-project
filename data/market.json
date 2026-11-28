@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-27",
+  "taiex": {
+    "close": 39308.08,
+    "change": 156.27,
+    "change_pct": 0.4
+  },
+  "margin": {
+    "amount_thousand": 430171978.0,
+    "amount_prev_thousand": 434484476.0,
+    "lots": 8724920.0,
+    "lots_prev": 8826426.0
+  },
+  "maintenance_estimate": {
+    "ratio_pct": 158.41,
+    "stocks_counted": 1247,
+    "stocks_total": 1247
+  },
+  "sources": {
+    "taiex": {
+      "name": "臺灣證券交易所｜每日收盤行情",
+      "url": "https://www.twse.com.tw/zh/trading/historical/mi-index.html"
+    },
+    "margin": {
+      "name": "臺灣證券交易所｜融資融券彙總",
+      "url": "https://www.twse.com.tw/zh/trading/margin/mi-margn.html"
+    }
+  },
+  "updated_at": "2026-11-28 09:18"
+}
