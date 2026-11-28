@@ -25,6 +25,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
@@ -32,6 +33,12 @@ jobs:
         if: github.event_name != 'push'
         continue-on-error: true
         run: python3 scripts/fetch_market.py
+
+      - name: 更新走勢圖用的歷史資料（第一次會補抓過去一年，比較久）
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 75
+        run: python3 -u scripts/update_history.py
 
       - name: 有新資料就存回 repo
         if: github.event_name != 'push'
@@ -41,6 +48,7 @@ jobs:
             git config user.email "41898458+github-actions[bot]@users.noreply.github.com"
             git add data
             git commit -m "更新台股資料"
+            git pull --rebase
             git push
           fi
 
