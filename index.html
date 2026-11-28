@@ -84,6 +84,19 @@
     .note { color: var(--muted); font-size: 0.8rem; line-height: 1.6; margin: 6px 0 0; }
     .note a { color: inherit; }
     .sources { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+    /* 走勢圖 */
+    .charts { text-align: left; padding: 24px 16px; max-width: 560px; }
+    .charts h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    .ranges { display: flex; gap: 8px; margin: 0 0 8px; }
+    .ranges button {
+      flex: 1; padding: 6px 0; border-radius: 999px; font-size: 0.9rem;
+      border: 1px solid var(--line); background: transparent; color: var(--text);
+    }
+    .ranges button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .chart-title { font-size: 0.85rem; color: var(--muted); margin: 14px 0 2px; min-height: 1.3em; }
+    .chart-title b { color: var(--text); }
+    .legend span { margin-right: 8px; white-space: nowrap; }
+    .chart { width: 100%; }
   </style>
 </head>
 <body>
@@ -132,6 +145,45 @@
     </div>
   </section>
 
+  <section class="card charts" id="charts">
+    <h2>📊 走勢圖</h2>
+    <div class="ranges" id="ranges">
+      <button data-days="66">3 個月</button>
+      <button data-days="132" class="on">6 個月</button>
+      <button data-days="264">1 年</button>
+    </div>
+    <p class="asof note" id="hist-asof">走勢資料載入中…</p>
+
+    <div class="chart-title legend" id="lg-k"></div>
+    <div class="chart" id="ch-k" style="height:260px"></div>
+
+    <div class="chart-title" id="lg-v"></div>
+    <div class="chart" id="ch-v" style="height:90px"></div>
+
+    <div class="chart-title" id="lg-m"></div>
+    <div class="chart" id="ch-m" style="height:120px"></div>
+
+    <div class="chart-title" id="lg-r"></div>
+    <div class="chart" id="ch-r" style="height:120px"></div>
+
+    <p class="note">
+      手指左右滑動可以看更早的資料，點一下圖可看當天數字。<br>
+      K 線：紅色＝收盤比開盤高（漲），綠色＝收盤比開盤低（跌）。均線＝過去 N 個交易日收盤指數的平均。<br>
+      維持率圖上的虛線是 130%：個人帳戶維持率低於 130% 會被券商追繳保證金，大盤數字常被拿來觀察市場是否過熱或恐慌。
+    </p>
+    <div class="sources">
+      <p class="note">
+        <strong>資料來源</strong>（皆為臺灣證券交易所官方資料）<br>
+        ・K 線（開高低收）：<a href="https://www.twse.com.tw/zh/indices/taiex/mi-5min-hist.html" target="_blank" rel="noopener">證交所｜發行量加權股價指數歷史資料</a><br>
+        ・成交金額：<a href="https://www.twse.com.tw/zh/trading/historical/fmtqik.html" target="_blank" rel="noopener">證交所｜市場成交資訊</a><br>
+        ・融資餘額：<a href="https://www.twse.com.tw/zh/trading/margin/mi-margn.html" target="_blank" rel="noopener">證交所｜融資融券彙總</a><br>
+        ・融資維持率（估算）：融資融券彙總＋<a href="https://www.twse.com.tw/zh/trading/historical/mi-index.html" target="_blank" rel="noopener">每日收盤行情</a>，算法同上方說明<br>
+        ・均線由本網頁根據收盤指數自行計算。圖表工具：TradingView Lightweight Charts（開源）
+      </p>
+    </div>
+  </section>
+
+  <script src="vendor/lightweight-charts-4.1.3.js"></script>
   <script>
     function showDate() {
       const now = new Date();
@@ -192,6 +244,145 @@
       }
     }
     showMarket();
+
+    // ---------- 走勢圖：讀取每天自動更新的 data/history.json ----------
+    async function showCharts() {
+      const asof = document.getElementById("hist-asof");
+      let hist;
+      try {
+        hist = await (await fetch("data/history.json?t=" + Date.now())).json();
+      } catch (e) {
+        asof.textContent = "走勢資料準備中，請稍後再來看。";
+        return;
+      }
+      const css = getComputedStyle(document.documentElement);
+      const C = (name) => css.getPropertyValue(name).trim();
+      const UP = C("--up"), DOWN = C("--down"), TEXT = C("--muted"), LINE = C("--line");
+
+      const dates = Object.keys(hist.days).filter((d) => hist.days[d].c != null).sort();
+      const rows = dates.map((d) => ({ time: d, ...hist.days[d] }));
+      if (!rows.length) { asof.textContent = "走勢資料準備中，請稍後再來看。"; return; }
+      asof.textContent = "最新資料：" + dates[dates.length - 1] + "（共 " + rows.length + " 個交易日）";
+
+      // 移動平均線
+      function ma(n) {
+        let sum = 0;
+        return rows.map((r, i) => {
+          sum += r.c;
+          if (i >= n) sum -= rows[i - n].c;
+          return i >= n - 1 ? { time: r.time, value: +(sum / n).toFixed(2) } : { time: r.time };
+        });
+      }
+      const ma20 = ma(20), ma60 = ma(60), ma120 = ma(120);
+
+      const base = {
+        layout: { background: { color: "transparent" }, textColor: TEXT, fontSize: 11 },
+        grid: { vertLines: { color: LINE }, horzLines: { color: LINE } },
+        rightPriceScale: { borderVisible: false, minimumWidth: 64 },
+        timeScale: { borderVisible: false, rightOffset: 2 },
+        handleScroll: { vertTouchDrag: false },
+        handleScale: { axisPressedMouseMove: false },
+        localization: { dateFormat: "yyyy/MM/dd", locale: "zh-TW" },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      };
+      const charts = [];
+      function make(id, showTime) {
+        const el = document.getElementById(id);
+        const ch = LightweightCharts.createChart(el, { ...base, width: el.clientWidth, height: el.clientHeight,
+          timeScale: { ...base.timeScale, visible: showTime } });
+        charts.push(ch);
+        return ch;
+      }
+
+      // 1. K 線 + 均線
+      const kc = make("ch-k", false);
+      const candle = kc.addCandlestickSeries({
+        upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN,
+        priceLineVisible: false, priceFormat: { type: "price", precision: 0, minMove: 1 },
+      });
+      candle.setData(rows.map((r) => ({ time: r.time, open: r.o, high: r.h, low: r.l, close: r.c })));
+      const maOpt = { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+      kc.addLineSeries({ ...maOpt, color: "#f39c12" }).setData(ma20);
+      kc.addLineSeries({ ...maOpt, color: "#2e86de" }).setData(ma60);
+      kc.addLineSeries({ ...maOpt, color: "#9b59b6" }).setData(ma120);
+
+      // 2. 成交金額
+      const vc = make("ch-v", false);
+      vc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "volume" } })
+        .setData(rows.map((r) => r.amount == null ? { time: r.time }
+          : { time: r.time, value: r.amount, color: r.c >= r.o ? UP : DOWN }));
+
+      // 3. 融資餘額
+      const mc = make("ch-m", false);
+      mc.addAreaSeries({ lineColor: "#e67e22", topColor: "rgba(230,126,34,0.25)", bottomColor: "rgba(230,126,34,0)",
+        lineWidth: 2, priceLineVisible: false, priceFormat: { type: "price", precision: 0, minMove: 1 } })
+        .setData(rows.map((r) => r.margin == null ? { time: r.time } : { time: r.time, value: r.margin }));
+
+      // 4. 融資維持率
+      const rc = make("ch-r", true);
+      const rs = rc.addLineSeries({ color: "#16a085", lineWidth: 2, priceLineVisible: false,
+        priceFormat: { type: "custom", formatter: (v) => v.toFixed(0) + "%" },
+        // 讓 130% 追繳線一定出現在畫面裡
+        autoscaleInfoProvider: (orig) => {
+          const r = orig();
+          if (r && r.priceRange) r.priceRange.minValue = Math.min(r.priceRange.minValue, 125);
+          return r;
+        } });
+      rs.setData(rows.map((r) => r.maint == null ? { time: r.time } : { time: r.time, value: r.maint }));
+      rs.createPriceLine({ price: 130, color: DOWN, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true, title: "" });
+
+      // 圖表標題：顯示游標所在（或最新）那一天的數字
+      const byDate = Object.fromEntries(rows.map((r, i) => [r.time, i]));
+      const f2 = (n) => n == null ? "—" : n.toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      function legend(i) {
+        const r = rows[i], p = rows[i - 1];
+        const chg = p ? r.c - p.c : 0;
+        const cls = chg > 0 ? "up" : chg < 0 ? "down" : "";
+        document.getElementById("lg-k").innerHTML =
+          "<span><b>加權指數</b> " + r.time + "</span><br>" +
+          "<span class='" + cls + "'>收 " + f2(r.c) + "（" + (chg > 0 ? "▲" : chg < 0 ? "▼" : "") + f2(Math.abs(chg)) + "）</span>" +
+          "<span style='color:#f39c12'>MA20 " + f2(ma20[i].value) + "</span>" +
+          "<span style='color:#2e86de'>MA60 " + f2(ma60[i].value) + "</span>" +
+          "<span style='color:#9b59b6'>MA120 " + f2(ma120[i].value) + "</span>";
+        document.getElementById("lg-v").innerHTML = "<b>成交金額</b> " + f2(r.amount) + " 億元";
+        document.getElementById("lg-m").innerHTML = "<b>融資餘額</b> " + f2(r.margin) + " 億元";
+        document.getElementById("lg-r").innerHTML = "<b>融資維持率（估算）</b> " + (r.maint == null ? "—" : f2(r.maint) + "%");
+      }
+      legend(rows.length - 1);
+
+      // 四張圖一起捲動、一起顯示游標
+      let syncing = false;
+      charts.forEach((ch) => {
+        ch.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+          if (syncing || !range) return;
+          syncing = true;
+          charts.forEach((o) => o !== ch && o.timeScale().setVisibleLogicalRange(range));
+          syncing = false;
+        });
+        ch.subscribeCrosshairMove((param) => {
+          const i = param.time ? byDate[typeof param.time === "string" ? param.time
+            : param.time.year + "-" + String(param.time.month).padStart(2, "0") + "-" + String(param.time.day).padStart(2, "0")] : undefined;
+          legend(i === undefined ? rows.length - 1 : i);
+        });
+      });
+
+      function showLast(n) {
+        const to = rows.length - 1 + 2;
+        charts[0].timeScale().setVisibleLogicalRange({ from: Math.max(0, rows.length - n), to });
+      }
+      document.querySelectorAll("#ranges button").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
+        showLast(+b.dataset.days);
+      }));
+      showLast(132);
+
+      window.addEventListener("resize", () => charts.forEach((ch, k) => {
+        const el = ["ch-k", "ch-v", "ch-m", "ch-r"][k];
+        ch.applyOptions({ width: document.getElementById(el).clientWidth });
+      }));
+    }
+    showCharts();
   </script>
 </body>
 </html>

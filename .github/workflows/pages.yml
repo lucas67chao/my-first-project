@@ -54,7 +54,7 @@ jobs:
 
       - uses: actions/configure-pages@v5
       - name: 準備要發布的檔案
-        run: mkdir _site && cp -r index.html data _site/
+        run: mkdir _site && cp -r index.html data vendor _site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
