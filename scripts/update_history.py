@@ -161,12 +161,17 @@ def update_margin(hist, today):
     todo = [d for d, v in sorted(hist["days"].items(), reverse=True)  # 新的日期先補
             if d >= cutoff and v.get("c") is not None and ("margin" not in v or "maint" not in v)]
     print(f"需要補融資資料的交易日：{len(todo)} 天（本次最多 {MAX_DAY_FETCHES} 天）")
+    fails = 0
     for i, day_iso in enumerate(todo[:MAX_DAY_FETCHES], 1):
         try:
             r = margin_for(day_iso)
+            fails = 0
         except Exception as e:
             print(f"  {day_iso} 失敗：{e}")
-            time.sleep(PAUSE * 3)
+            fails += 1
+            if fails >= 2:
+                print("  連續失敗，證交所可能暫時連不上，下次排程再補")
+                break
             continue
         if r:
             hist["days"][day_iso].update(r)

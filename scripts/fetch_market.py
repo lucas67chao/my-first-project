@@ -195,9 +195,9 @@ def main():
             continue
         try:
             r = fetch_day(day)
-        except Exception as e:  # 網路問題時記錄下來，繼續往前找
-            print(f"{day}: 抓取失敗 {e}", file=sys.stderr)
-            r = None
+        except Exception as e:  # 連不上證交所時，往前找也沒用，這次先放棄，下次排程再試
+            print(f"{day}: 抓取失敗 {e}，這次先不更新", file=sys.stderr)
+            return 1
         time.sleep(3)
         if not r:
             print(f"{day}: 沒有資料，往前一天找")
