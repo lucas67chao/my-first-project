@@ -21,7 +21,11 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 TAIPEI = timezone(timedelta(hours=8))
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; market-data-fetcher)"}
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://www.twse.com.tw/",
+}
 
 INDEX_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=ALLBUT0999&date={date}"
 MARGIN_URL = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL&date={date}"
@@ -30,10 +34,19 @@ INDEX_PAGE = "https://www.twse.com.tw/zh/trading/historical/mi-index.html"
 MARGIN_PAGE = "https://www.twse.com.tw/zh/trading/margin/mi-margn.html"
 
 
-def get_json(url):
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def get_json(url, tries=4):
+    """抓 JSON；證交所偶爾會斷線或擋一下，失敗時等一會兒再試（最多 4 次）。"""
+    for attempt in range(1, tries + 1):
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as e:
+            if attempt == tries:
+                raise
+            wait = 15 * attempt
+            print(f"  連線失敗（{e}），{wait} 秒後重試…", file=sys.stderr)
+            time.sleep(wait)
 
 
 def clean(text):
