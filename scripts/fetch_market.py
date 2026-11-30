@@ -173,21 +173,31 @@ def fetch_day(day):
 
 def main():
     today = datetime.now(TAIPEI).date()
-    # 遇到假日或資料還沒公布時，往前找最近一個有資料的交易日
+    # 遇到假日或資料還沒公布時，往前找最近一個有資料的交易日。
+    # 加權指數收盤後就有；融資資料證交所比較晚才公布，還沒公布時先沿用前一個交易日的融資數字。
+    result = None
     for back in range(0, 10):
         day = today - timedelta(days=back)
         if day.weekday() >= 5:
             continue
         try:
-            result = fetch_day(day)
+            r = fetch_day(day)
         except Exception as e:  # 網路問題時記錄下來，繼續往前找
             print(f"{day}: 抓取失敗 {e}", file=sys.stderr)
-            result = None
-        if result and result["margin"]:
-            break
-        print(f"{day}: 沒有完整資料，往前一天找")
+            r = None
         time.sleep(3)
-    else:
+        if not r:
+            print(f"{day}: 沒有資料，往前一天找")
+            continue
+        if result is None:
+            result = r
+        if r["margin"]:
+            result["margin"] = r["margin"]
+            result["maintenance_estimate"] = r["maintenance_estimate"]
+            result["margin_date"] = r["date"]
+            break
+        print(f"{day}: 融資資料還沒公布，往前一天找")
+    if not result or not result.get("margin"):
         print("找不到最近的完整資料，不更新檔案", file=sys.stderr)
         return 1
 

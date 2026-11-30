@@ -28,7 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      # 取分支上最新的版本（包含機器人剛存的資料），避免舊版本蓋掉新資料
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: 從證交所抓最新台股資料
         if: github.event_name != 'push'

@@ -233,7 +233,9 @@
           document.getElementById("margin").textContent = fmt(yi, 2) + " 億元";
           const mc = document.getElementById("margin-change");
           mc.innerHTML = '<span class="' + colorOf(diff) + '">較前一日 ' + signed(diff, 2) + " 億元</span>"
-            + (d.margin.lots ? '<br><span class="note">融資張數：' + fmt(d.margin.lots, 0) + " 張</span>" : "");
+            + (d.margin.lots ? '<br><span class="note">融資張數：' + fmt(d.margin.lots, 0) + " 張</span>" : "")
+            + (d.margin_date && d.margin_date !== d.date
+              ? '<br><span class="note">⏳ 今天的融資資料證交所還沒公布，先顯示 ' + d.margin_date.slice(5).replace("-", "/") + " 的數字（融資維持率也是）</span>" : "");
         }
         if (d.maintenance_estimate) {
           document.getElementById("maint").textContent = fmt(d.maintenance_estimate.ratio_pct, 2) + "%";
