@@ -1,9 +1,9 @@
 {
-  "date": "2026-11-27",
+  "date": "2026-11-30",
   "taiex": {
-    "close": 39308.08,
-    "change": 156.27,
-    "change_pct": 0.4
+    "close": 41119.55,
+    "change": 1811.47,
+    "change_pct": 4.61
   },
   "margin": {
     "amount_thousand": 430171978.0,
@@ -16,6 +16,7 @@
     "stocks_counted": 1247,
     "stocks_total": 1247
   },
+  "margin_date": "2026-11-27",
   "sources": {
     "taiex": {
       "name": "臺灣證券交易所｜每日收盤行情",
@@ -26,5 +27,5 @@
       "url": "https://www.twse.com.tw/zh/trading/margin/mi-margn.html"
     }
   },
-  "updated_at": "2026-11-28 09:18"
+  "updated_at": "2026-11-30 17:24"
 }
