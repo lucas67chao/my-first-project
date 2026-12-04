@@ -6,17 +6,17 @@
     "change_pct": -2.57
   },
   "margin": {
-    "amount_thousand": 437891916.0,
-    "amount_prev_thousand": 434179578.0,
-    "lots": 8595094.0,
-    "lots_prev": 8626384.0
+    "amount_thousand": 436981120.0,
+    "amount_prev_thousand": 437891989.0,
+    "lots": 8479722.0,
+    "lots_prev": 8595096.0
   },
   "maintenance_estimate": {
-    "ratio_pct": 175.55,
-    "stocks_counted": 1246,
+    "ratio_pct": 169.67,
+    "stocks_counted": 1242,
     "stocks_total": 1249
   },
-  "margin_date": "2026-12-03",
+  "margin_date": "2026-12-04",
   "sources": {
     "taiex": {
       "name": "臺灣證券交易所｜每日收盤行情",
@@ -27,5 +27,5 @@
       "url": "https://www.twse.com.tw/zh/trading/margin/mi-margn.html"
     }
   },
-  "updated_at": "2026-12-04 14:59"
+  "updated_at": "2026-12-05 00:00"
 }
